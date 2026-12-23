@@ -49,8 +49,9 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent((req.url || '/').split('?')[0]);
   if (p === '/') p = '/index.html';
-  const file = path.normalize(path.join(PUBLIC, p));
-  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+  // engine.js brauzerda ham ishlaydi (kompyutersiz demo rejimi uchun).
+  const file = p === '/engine.js' ? path.join(__dirname, 'engine.js') : path.normalize(path.join(PUBLIC, p));
+  if (file !== path.join(__dirname, 'engine.js') && !file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Topilmadi'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
@@ -84,6 +85,7 @@ wss.on('connection', ws => {
     try { m = JSON.parse(data); } catch { return; }
     switch (m.t) {
       case 'set': engine.set(m.ids, m.p); break;
+      case 'nudge': engine.nudge(m.ids, m.p); break;
       case 'fx': engine.setEffects(m, m.ids); break;
       case 'fxTweak': engine.tweakEffects(m.p || {}); break;
       case 'tap': engine.tap(); break;

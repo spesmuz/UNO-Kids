@@ -122,3 +122,31 @@ textarea { font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; resize: vert
 .error { color: var(--danger); margin: 0; min-height: 1em; }
 .when-serial, .when-artnet { display: none; gap: 10px; }
 .settings[data-out=open-dmx] .when-serial, .settings[data-out=enttec-pro] .when-serial, .settings[data-out=artnet] .when-artnet { display: grid; }
+
+/* Jog g'ildiraklari */
+.dials { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.dial-box { display: grid; justify-items: center; gap: 6px; color: var(--muted); font-size: 12px; letter-spacing: 1px; }
+.dial { width: min(150px, 100%); aspect-ratio: 1; border-radius: 50%; position: relative; touch-action: none; cursor: grab;
+  background: repeating-conic-gradient(from 0deg, #2c3446 0 3deg, #1a1f2b 3deg 12deg);
+  box-shadow: inset 0 0 0 10px #121620, inset 0 0 0 11px #2a3142, 0 6px 18px rgba(0,0,0,.45); }
+.dial::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a4358, #171b25); box-shadow: 0 2px 8px rgba(0,0,0,.6); }
+.dial i { position: absolute; left: 50%; top: 6%; width: 6px; height: 18%; margin-left: -3px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 10px var(--accent); transform-origin: 50% 245%; z-index: 1; }
+.dial.active { cursor: grabbing; box-shadow: inset 0 0 0 10px #121620, inset 0 0 0 11px var(--accent), 0 0 18px rgba(54,194,255,.35); }
+
+/* Rang g'ildiragi */
+.color-row { display: grid; grid-template-columns: minmax(0, 150px) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 420px) { .color-row { grid-template-columns: 1fr; } .wheel { max-width: 220px; margin: 0 auto; } }
+.wheel { width: 100%; aspect-ratio: 1; border-radius: 50%; position: relative; touch-action: none; cursor: crosshair;
+  background: radial-gradient(circle, #fff 0%, rgba(255,255,255,0) 68%), conic-gradient(from 90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  box-shadow: 0 0 0 3px #121620, 0 0 0 4px #2a3142; }
+.wheel b { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #000, 0 2px 6px rgba(0,0,0,.6); pointer-events: none; display: none; }
+
+/* So'rov oynasi */
+#ask { width: min(380px, calc(100vw - 32px)); }
+.ask { padding: 16px; display: grid; gap: 12px; }
+.ask p { margin: 0; }
+.ask input { width: 100%; background: #0e1119; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font-size: 16px; color: var(--text); }
+.ask input[hidden] { display: none; }
+.demo-note { display: none; }
+.is-demo .demo-note { display: block; }
+.btn:focus-visible, .dial:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

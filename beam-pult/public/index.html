@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Beam Pult</title>
+<meta name="claude:search" content="Sahna chiroqlari (beam, moving head) uchun telefon pulti. Barmoq bilan pan/tilt pad, ikkita jog g'ildirak, rang g'ildiragi, gobo, prizma, strob, harakat va nur effektlari hamda sahna tugmalari bor. Qorong'i, DJ va yorug'lik konsollariga o'xshash interfeys. Kompyutersiz demo rejimida simulyator bilan sinash mumkin.">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -26,6 +27,10 @@
   <section class="card move">
     <h2>Harakat <small>pan / tilt</small></h2>
     <div class="pad-wrap"><canvas id="pad"></canvas></div>
+    <div class="dials">
+      <div class="dial-box"><div class="dial" id="dialPan" data-k="pan"><i></i></div><span>PAN</span></div>
+      <div class="dial-box"><div class="dial" id="dialTilt" data-k="tilt"><i></i></div><span>TILT</span></div>
+    </div>
     <div class="row">
       <button class="btn" id="center">Markaz</button>
       <button class="btn toggle" id="fine">Aniq</button>
@@ -51,7 +56,10 @@
 
   <section class="card colors">
     <h2>Rang</h2>
-    <div class="swatches" id="colors"></div>
+    <div class="color-row">
+      <div class="wheel" id="wheel"><b id="wheelDot"></b></div>
+      <div class="swatches" id="colors"></div>
+    </div>
   </section>
 
   <section class="card gobos">
@@ -116,6 +124,7 @@
         <label>Universe <input id="outUniverse" type="number" min="0" max="32767"></label>
       </div>
       <p class="out-status" id="outStatus"></p>
+      <p class="hint demo-note">Demo rejimi: ilova kompyutersiz ochilgan. Beamlarni boshqarish uchun kompyuterda <b>start-windows.bat</b> ni ishga tushiring va telefonda u ko'rsatgan manzilni oching.</p>
     </fieldset>
 
     <fieldset>
@@ -161,6 +170,20 @@
   </form>
 </dialog>
 
+<dialog id="ask">
+  <form method="dialog" class="ask">
+    <p id="askText"></p>
+    <input id="askInput" maxlength="24" autocomplete="off">
+    <div class="row end">
+      <button class="btn" value="cancel">Bekor qilish</button>
+      <button class="btn primary" value="ok" id="askOk">OK</button>
+    </div>
+  </form>
+</dialog>
+
+<script>var module = { exports: {} };</script>
+<script src="engine.js"></script>
+<script>window.BeamEngine = module.exports;</script>
 <script src="app.js"></script>
 </body>
 </html>

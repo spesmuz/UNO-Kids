@@ -89,6 +89,17 @@ class Engine {
     }
   }
 
+  // Nisbiy siljitish (jog g'ildiraklari va aniq rejim uchun).
+  nudge(ids, deltas) {
+    for (const i of this.validIds(ids)) {
+      const f = this.fixtures[i];
+      for (const k of ['pan', 'tilt', 'dimmer', 'focus']) {
+        const d = deltas && deltas[k];
+        if (typeof d === 'number' && isFinite(d)) f[k] = clamp(f[k] + d);
+      }
+    }
+  }
+
   setEffects({ move, light }, ids) {
     const sel = this.validIds(ids);
     if (move !== undefined) {

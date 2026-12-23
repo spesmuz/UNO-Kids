@@ -55,6 +55,11 @@ e.set(null, { dimmer: 0 });
 e.restore(snap);
 assert.strictEqual(e.fixtures[1].dimmer, 0.5, 'sahna tiklandi');
 
+// Nisbiy siljitish chegaradan chiqmaydi.
+e.set([0], { pan: 0.98 }); e.nudge([0], { pan: 0.1, tilt: -0.05 });
+assert.strictEqual(e.fixtures[0].pan, 1, 'nudge chegara');
+assert(Math.abs(e.fixtures[0].tilt - 0.45) < 1e-9, 'nudge tilt');
+
 // Raw test override.
 e.raw[100] = 77; b = e.render(); assert.strictEqual(b[99], 77, 'raw kanal');
 

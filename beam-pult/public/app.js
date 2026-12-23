@@ -4,8 +4,8 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 
-const MOVE_FX = [['circle', 'Aylana'], ['eight', '8 shakl'], ['sweep', 'Chapga-o\'ngga'], ['wave', 'To\'lqin'], ['ballyhoo', 'Tartibsiz'], ['fan', 'Yelpig\'ich']];
-const LIGHT_FX = [['colorChase', 'Rang quvlash'], ['rainbow', 'Kamalak'], ['dimChase', 'Navbatma-navbat'], ['pulse', 'Puls'], ['strobeRandom', 'Chaqmoq']];
+const MOVE_FX_UI = [['circle', 'Aylana'], ['eight', '8 shakl'], ['sweep', 'Chapga-o\'ngga'], ['wave', 'To\'lqin'], ['ballyhoo', 'Tartibsiz'], ['fan', 'Yelpig\'ich']];
+const LIGHT_FX_UI = [['colorChase', 'Rang quvlash'], ['rainbow', 'Kamalak'], ['dimChase', 'Navbatma-navbat'], ['pulse', 'Puls'], ['strobeRandom', 'Chaqmoq']];
 
 let ws = null;
 let config = null;
@@ -20,10 +20,19 @@ let dragging = false;
 let lastStateAt = 0;
 
 // ---------------- Aloqa ----------------
+let demo = null;
+let everConnected = false;
 function connect() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
-  ws.onopen = () => setStatus('Kompyuterga ulandi', 'ok');
-  ws.onclose = () => { setStatus('Aloqa uzildi — qayta ulanmoqda…', ''); setTimeout(connect, 1200); };
+  if (location.hash === '#demo' || !/^https?:$/.test(location.protocol)) return startDemo();
+  try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`); }
+  catch { return startDemo(); }
+  ws.onopen = () => { everConnected = true; setStatus('Kompyuterga ulandi', 'ok'); };
+  ws.onclose = () => {
+    // Hech qachon ulanmagan bo'lsa — kompyuter yo'q, demo rejimiga o'tamiz.
+    if (!everConnected) return startDemo();
+    setStatus('Aloqa uzildi — qayta ulanmoqda…', '');
+    setTimeout(connect, 1200);
+  };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 'state') onState(m);
@@ -31,7 +40,75 @@ function connect() {
     else if (m.t === 'ports') fillPorts(m.ports);
   };
 }
-function send(m) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); }
+function send(m) {
+  if (demo) return demo.send(m);
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(m));
+}
+
+// ---------------- Demo rejimi (kompyutersiz, brauzerning o'zida) ----------------
+function store(key, val) {
+  try {
+    if (val === undefined) return JSON.parse(localStorage.getItem(key) || 'null');
+    localStorage.setItem(key, JSON.stringify(val));
+  } catch { return null; }
+}
+function startDemo() {
+  if (demo) return;
+  const { Engine, DEFAULT_CONFIG } = window.BeamEngine;
+  let cfg = store('beam-demo-config') || JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  cfg.output = { ...cfg.output, type: 'sim' };
+  const eng = new Engine(cfg);
+  const saved = store('beam-demo-scenes');
+  const sc = Array.isArray(saved) ? saved.slice(0, 24) : [];
+  sc.length = 24;
+  // Boshlanishiga chiroqlar yonib tursin, demo jonli ko'rinsin.
+  eng.set(null, { dimmer: 1, color: 7, gobo: 3 });
+  eng.setEffects({ move: { name: 'circle', speed: 0.3, size: 0.4, spread: 0.5 }, light: null }, null);
+  const emit = () => onState({
+    t: 'state', state: eng.publicState(), config: cfg,
+    scenes: Array.from({ length: 24 }, (_, i) => sc[i] ? { name: sc[i].name, hex: sc[i].hex } : null),
+    output: { status: 'Demo rejimi — kompyutersiz sinov', ok: true },
+  });
+  setInterval(() => { eng.last = eng.compute(); frame = eng.frame(); $('#bpm').textContent = eng.bpm; }, 50);
+  let timer = 0;
+  const later = () => { if (!timer) timer = setTimeout(() => { timer = 0; emit(); }, 60); };
+  demo = {
+    send(m) {
+      switch (m.t) {
+        case 'set': eng.set(m.ids, m.p); break;
+        case 'nudge': eng.nudge(m.ids, m.p); break;
+        case 'fx': eng.setEffects(m, m.ids); break;
+        case 'fxTweak': eng.tweakEffects(m.p || {}); break;
+        case 'tap': eng.tap(); break;
+        case 'bpm': if (+m.v >= 40 && +m.v <= 240) eng.bpm = Math.round(+m.v); break;
+        case 'master': eng.master = Math.min(1, Math.max(0, +m.v || 0)); break;
+        case 'blackout': eng.blackout = !!m.on; break;
+        case 'lamp': eng.lamp(m.cmd); break;
+        case 'raw': case 'rawRelease': return;
+        case 'ports': setTimeout(() => fillPorts([]), 0); return;
+        case 'scene': {
+          const i = m.slot | 0;
+          if (m.action === 'save') {
+            const f = eng.fixtures[0];
+            const col = cfg.profile.colors[f ? f.color : 0];
+            sc[i] = { name: String(m.name || `Sahna ${i + 1}`).slice(0, 24), hex: col ? col.hex : '#888', data: eng.snapshot() };
+          } else if (m.action === 'load') eng.restore(sc[i] && sc[i].data);
+          else if (m.action === 'delete') sc[i] = null;
+          store('beam-demo-scenes', sc);
+          break;
+        }
+        case 'config':
+          cfg = { ...m.config, output: { ...m.config.output, type: 'sim' } };
+          store('beam-demo-config', cfg);
+          eng.setConfig(cfg);
+          break;
+      }
+      later();
+    },
+  };
+  document.body.classList.add('is-demo');
+  emit();
+}
 function ids() { return [...selection].sort((a, b) => a - b); }
 
 // Slayder/pad o'zgarishlarini ~30 marta/sek yuboramiz.
@@ -97,6 +174,7 @@ function refresh() {
     setSlider($('#fxSpread'), st.move.spread);
   }
   $('#bpm').textContent = st.bpm;
+  if (f) { setDial('#dialPan', f.pan); setDial('#dialTilt', f.tilt); showWheelDot(f.color); }
   $('#blackout').classList.toggle('on', st.blackout);
   $('#fine').classList.toggle('on', fine);
   $('#saveMode').classList.toggle('on', saveMode);
@@ -198,8 +276,8 @@ function buildFx() {
     });
     box.append(off);
   };
-  mk(MOVE_FX, $('#moveFx'), 'move');
-  mk(LIGHT_FX, $('#lightFx'), 'light');
+  mk(MOVE_FX_UI, $('#moveFx'), 'move');
+  mk(LIGHT_FX_UI, $('#lightFx'), 'light');
   for (const id of ['#fxSpeed', '#fxSize', '#fxSpread']) {
     const inp = $(id);
     paintSlider(inp);
@@ -228,7 +306,7 @@ function sceneEvents() {
     pressTimer = setTimeout(() => {
       longPressed = true;
       const i = +el.dataset.i;
-      if (scenes[i] && confirm(`"${scenes[i].name}" sahnasini o'chirasizmi?`)) send({ t: 'scene', action: 'delete', slot: i });
+      if (scenes[i]) ask(`"${scenes[i].name}" sahnasini o'chirasizmi?`).then(ok => ok !== null && send({ t: 'scene', action: 'delete', slot: i }));
     }, 700);
   });
   const cancel = () => clearTimeout(pressTimer);
@@ -238,11 +316,13 @@ function sceneEvents() {
     const el = e.target.closest('.scene'); if (!el || longPressed) return;
     const i = +el.dataset.i;
     if (saveMode || !scenes[i]) {
-      const name = prompt('Sahna nomi:', scenes[i] ? scenes[i].name : `Sahna ${i + 1}`);
-      if (name === null) return;
-      flush();
-      send({ t: 'scene', action: 'save', slot: i, name });
-      saveMode = false;
+      ask('Sahna nomi:', scenes[i] ? scenes[i].name : `Sahna ${i + 1}`).then(name => {
+        if (name === null) return;
+        flush();
+        send({ t: 'scene', action: 'save', slot: i, name: name || `Sahna ${i + 1}` });
+        saveMode = false;
+        refresh();
+      });
     } else {
       send({ t: 'scene', action: 'load', slot: i });
     }
@@ -303,7 +383,7 @@ pad.addEventListener('pointerdown', e => {
   pad.setPointerCapture(e.pointerId);
   dragging = true;
   const f = cur();
-  padStart = { p: padPos(e), offs: ids().map(i => ({ i, pan: st.fixtures[i].pan, tilt: st.fixtures[i].tilt })), f: f ? { ...f } : null };
+  padStart = { p: padPos(e), last: padPos(e), offs: ids().map(i => ({ i, pan: st.fixtures[i].pan, tilt: st.fixtures[i].tilt })), f: f ? { ...f } : null };
   if (!fine) movePad(e);
 });
 pad.addEventListener('pointermove', e => { if (padStart) movePad(e); });
@@ -313,10 +393,10 @@ pad.addEventListener('pointercancel', endPad);
 function movePad(e) {
   const p = padPos(e);
   if (fine) {
-    const dx = (p.x - padStart.p.x) * 0.12, dy = (p.y - padStart.p.y) * 0.12;
     // Aniq rejim: har bir beam o'z joyidan ozgina siljiydi.
-    for (const o of padStart.offs) send({ t: 'set', ids: [o.i], p: { pan: clamp01(o.pan + dx), tilt: clamp01(o.tilt + dy) } });
-    for (const o of padStart.offs) { st.fixtures[o.i].pan = clamp01(o.pan + dx); st.fixtures[o.i].tilt = clamp01(o.tilt + dy); }
+    const dx = (p.x - padStart.last.x) * 0.12, dy = (p.y - padStart.last.y) * 0.12;
+    padStart.last = p;
+    nudge({ pan: dx, tilt: dy });
   } else {
     queue({ pan: clamp01(p.x), tilt: clamp01(p.y) });
   }
@@ -369,6 +449,120 @@ function hexA(hex, a) {
 }
 function loop(now) { drawPad(); drawSim(now); requestAnimationFrame(loop); }
 
+// ---------------- Nisbiy siljitish ----------------
+let nudgeAcc = {}, nudgeTimer = 0;
+function nudge(d) {
+  if (!st) return;
+  for (const i of selection) for (const k in d) st.fixtures[i][k] = clamp01(st.fixtures[i][k] + d[k]);
+  for (const k in d) nudgeAcc[k] = (nudgeAcc[k] || 0) + d[k];
+  if (!nudgeTimer) nudgeTimer = setTimeout(() => { nudgeTimer = 0; send({ t: 'nudge', ids: ids(), p: nudgeAcc }); nudgeAcc = {}; }, 33);
+}
+
+// ---------------- Jog g'ildiraklari (PAN / TILT) ----------------
+// Bir to'liq aylanish = diapazonning chorak qismi: aniq va qulay.
+const DIAL_TURN = 0.25;
+function setDial(sel, v) {
+  const el = $(sel);
+  if (el.classList.contains('active')) return;
+  el.querySelector('i').style.transform = `rotate(${(v / DIAL_TURN) * 360}deg)`;
+}
+function wireDial(el) {
+  const k = el.dataset.k;
+  let last = null, rot = 0;
+  const angle = e => {
+    const r = el.getBoundingClientRect();
+    return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2));
+  };
+  el.addEventListener('pointerdown', e => {
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('active');
+    last = angle(e);
+    const f = cur(); rot = f ? (f[k] / DIAL_TURN) * 360 : 0;
+  });
+  el.addEventListener('pointermove', e => {
+    if (last === null) return;
+    const a = angle(e);
+    let d = a - last;
+    if (d > Math.PI) d -= 2 * Math.PI;
+    if (d < -Math.PI) d += 2 * Math.PI;
+    last = a;
+    rot += d * 180 / Math.PI;
+    el.querySelector('i').style.transform = `rotate(${rot}deg)`;
+    nudge({ [k]: (d / (2 * Math.PI)) * DIAL_TURN });
+  });
+  const end = () => { last = null; el.classList.remove('active'); };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+
+// ---------------- Rang g'ildiragi ----------------
+// Beamda rang diski bor: g'ildirakdan tanlangan rangga eng yaqin disk rangi yoqiladi.
+function hexRgb(h) { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, v >> 8 & 255, v & 255]; }
+function hsvRgb(h, s, v) {
+  const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [f(5) * 255, f(3) * 255, f(1) * 255];
+}
+function rgbHs([r, g, b]) {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, mx ? d / mx : 0];
+}
+function nearestColor(rgb) {
+  let best = 0, bd = Infinity;
+  config.profile.colors.forEach((c, i) => {
+    const q = hexRgb(c.hex);
+    const d = (q[0] - rgb[0]) ** 2 * 0.3 + (q[1] - rgb[1]) ** 2 * 0.59 + (q[2] - rgb[2]) ** 2 * 0.11;
+    if (d < bd) { bd = d; best = i; }
+  });
+  return best;
+}
+function showWheelDot(ci) {
+  const c = config && config.profile.colors[ci];
+  const dot = $('#wheelDot');
+  if (!c) { dot.style.display = 'none'; return; }
+  const [h, s] = rgbHs(hexRgb(c.hex));
+  // conic-gradient 90° dan (o'ngdan) boshlanadi, soat yo'nalishida.
+  const a = (h * Math.PI) / 180, r = Math.min(1, s) * 46;
+  dot.style.left = `${50 + Math.cos(a) * r}%`;
+  dot.style.top = `${50 + Math.sin(a) * r}%`;
+  dot.style.background = c.hex;
+  dot.style.display = 'block';
+}
+function wireWheel() {
+  const el = $('#wheel');
+  let down = false;
+  const pick = e => {
+    const r = el.getBoundingClientRect();
+    const x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+    const s = Math.min(1, Math.hypot(x, y) / (r.width / 2));
+    const h = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    const ci = nearestColor(hsvRgb(h, s, 1));
+    const f = cur();
+    if (!f || f.color !== ci) { queue({ color: ci }); flush(); refresh(); }
+  };
+  el.addEventListener('pointerdown', e => { down = true; el.setPointerCapture(e.pointerId); pick(e); });
+  el.addEventListener('pointermove', e => { if (down) pick(e); });
+  el.addEventListener('pointerup', () => { down = false; });
+  el.addEventListener('pointercancel', () => { down = false; });
+}
+
+// ---------------- So'rov oynasi (prompt/confirm o'rniga) ----------------
+function ask(text, value) {
+  const d = $('#ask'), inp = $('#askInput');
+  $('#askText').textContent = text;
+  inp.hidden = value === undefined;
+  inp.value = value || '';
+  d.returnValue = '';
+  d.showModal();
+  if (!inp.hidden) { inp.focus(); inp.select(); }
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); d.close('ok'); } };
+  return new Promise(res => d.addEventListener('close', () => {
+    res(d.returnValue === 'ok' ? (inp.hidden ? '' : inp.value.trim()) : null);
+  }, { once: true }));
+}
+
 // ---------------- Boshqaruv tugmalari ----------------
 function wireControls() {
   $$('.fixture-slider').forEach(inp => {
@@ -389,6 +583,9 @@ function wireControls() {
   $('#tiltDown').onclick = () => { queue({ tilt: 0.8 }); flush(); };
   $('#fullOn').onclick = () => { queue({ dimmer: 1, strobe: 0 }); flush(); send({ t: 'master', v: 1 }); send({ t: 'blackout', on: false }); refresh(); };
   $('#fine').onclick = () => { fine = !fine; refresh(); };
+  wireDial($('#dialPan'));
+  wireDial($('#dialTilt'));
+  wireWheel();
 }
 
 // ---------------- Sozlamalar ----------------
