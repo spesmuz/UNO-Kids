@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0d12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Beam Pult</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo"></span>Beam Pult</div>
+  <div class="status" id="status"><i></i><span>Ulanmoqda…</span></div>
+  <div class="top-actions">
+    <button class="btn danger" id="blackout">BLACKOUT</button>
+    <button class="btn icon" id="openSettings" aria-label="Sozlamalar">⚙</button>
+  </div>
+</header>
+
+<nav class="fixtures" id="fixtures"></nav>
+
+<main class="board">
+  <section class="card move">
+    <h2>Harakat <small>pan / tilt</small></h2>
+    <div class="pad-wrap"><canvas id="pad"></canvas></div>
+    <div class="row">
+      <button class="btn" id="center">Markaz</button>
+      <button class="btn toggle" id="fine">Aniq</button>
+      <button class="btn" id="tiltUp">Tepaga</button>
+      <button class="btn" id="tiltDown">Pastga</button>
+    </div>
+    <label class="slider"><span>Harakat tezligi</span><input type="range" min="0" max="1" step="0.01" data-p="ptSpeed" class="fixture-slider"><em></em></label>
+  </section>
+
+  <section class="card light">
+    <h2>Nur</h2>
+    <label class="slider big"><span>Dimmer</span><input type="range" min="0" max="1" step="0.01" data-p="dimmer" class="fixture-slider"><em></em></label>
+    <label class="slider"><span>Strob</span><input type="range" min="0" max="1" step="0.01" data-p="strobe" class="fixture-slider"><em></em></label>
+    <label class="slider"><span>Fokus</span><input type="range" min="0" max="1" step="0.01" data-p="focus" class="fixture-slider"><em></em></label>
+    <label class="slider"><span>Prizma aylanishi</span><input type="range" min="0" max="1" step="0.01" data-p="prismRot" class="fixture-slider"><em></em></label>
+    <div class="row">
+      <button class="btn toggle" data-toggle="prism">Prizma</button>
+      <button class="btn toggle" data-toggle="frost">Frost</button>
+      <button class="btn" id="fullOn">To'liq yoq</button>
+    </div>
+    <label class="slider master"><span>Master</span><input type="range" min="0" max="1" step="0.01" id="master"><em></em></label>
+  </section>
+
+  <section class="card colors">
+    <h2>Rang</h2>
+    <div class="swatches" id="colors"></div>
+  </section>
+
+  <section class="card gobos">
+    <h2>Gobo</h2>
+    <div class="gobo-grid" id="gobos"></div>
+  </section>
+
+  <section class="card fx">
+    <h2>Effektlar</h2>
+    <div class="fx-group">
+      <div class="label">Harakat</div>
+      <div class="chips" id="moveFx"></div>
+    </div>
+    <label class="slider"><span>Tezlik</span><input type="range" min="0" max="1" step="0.01" id="fxSpeed" value="0.3"><em></em></label>
+    <label class="slider"><span>Hajm</span><input type="range" min="0" max="1" step="0.01" id="fxSize" value="0.4"><em></em></label>
+    <label class="slider"><span>Tarqalish</span><input type="range" min="0" max="1" step="0.01" id="fxSpread" value="0.5"><em></em></label>
+    <div class="fx-group">
+      <div class="label">Nur (BPM bo'yicha)</div>
+      <div class="chips" id="lightFx"></div>
+    </div>
+    <div class="row bpm">
+      <button class="btn" id="bpmDown">−</button>
+      <div class="bpm-val"><b id="bpm">120</b><small>BPM</small></div>
+      <button class="btn" id="bpmUp">+</button>
+      <button class="btn tap" id="tap">TAP</button>
+    </div>
+  </section>
+
+  <section class="card scenes">
+    <h2>Sahnalar <button class="btn small toggle" id="saveMode">Saqlash</button></h2>
+    <div class="scene-grid" id="scenes"></div>
+    <p class="hint">Bosing: sahnani yoqish. "Saqlash" yoqilgan holda bosing: hozirgi holatni saqlash. Uzoq bosing: o'chirish.</p>
+  </section>
+
+  <section class="card sim">
+    <h2>Ko'rinish <small>taxminiy</small></h2>
+    <canvas id="sim"></canvas>
+  </section>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" class="settings">
+    <header><h2>Sozlamalar</h2><button class="btn icon" value="close" aria-label="Yopish">✕</button></header>
+
+    <fieldset>
+      <legend>DMX chiqish (kompyuter → beamlar)</legend>
+      <label>Uskuna
+        <select id="outType">
+          <option value="sim">Simulyator (uskunasiz sinov)</option>
+          <option value="open-dmx">USB-DMX: Open DMX / FTDI (arzon)</option>
+          <option value="enttec-pro">USB-DMX: ENTTEC DMX USB Pro va mos</option>
+          <option value="artnet">Art-Net (Wi-Fi / LAN node)</option>
+        </select>
+      </label>
+      <div class="when-serial">
+        <label>USB port
+          <span class="row"><select id="outPort"></select><button type="button" class="btn small" id="refreshPorts">Yangilash</button></span>
+        </label>
+      </div>
+      <div class="when-artnet">
+        <label>Node IP manzili <input id="outHost" placeholder="255.255.255.255"></label>
+        <label>Universe <input id="outUniverse" type="number" min="0" max="32767"></label>
+      </div>
+      <p class="out-status" id="outStatus"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Beamlar</legend>
+      <div class="row">
+        <label>Soni <input id="fxCount" type="number" min="1" max="32"></label>
+        <label>Birinchi manzil <input id="fxStart" type="number" min="1" max="512"></label>
+        <label>Kanal soni <input id="fxChannels" type="number" min="1" max="64"></label>
+      </div>
+      <button type="button" class="btn small" id="autoAddr">Manzillarni avtomatik qo'yish</button>
+      <div id="fxList" class="fx-list"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Lampa (razryad lampali beamlar uchun)</legend>
+      <div class="row">
+        <button type="button" class="btn" data-lamp="on">Lampani yoqish</button>
+        <button type="button" class="btn" data-lamp="off">Lampani o'chirish</button>
+        <button type="button" class="btn" data-lamp="reset">Reset</button>
+      </div>
+      <p class="hint">Buyruq bir necha soniya yuboriladi. Qiymatlar quyidagi profildagi "control" bo'limida.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>Kanal tekshiruvi (yo'riqnoma qiymatlarini topish uchun)</legend>
+      <div class="row">
+        <label>DMX manzil <input id="rawAddr" type="number" min="1" max="512" value="1"></label>
+        <label class="grow">Qiymat: <b id="rawVal">0</b><input id="rawSlider" type="range" min="0" max="255" value="0"></label>
+      </div>
+      <button type="button" class="btn small" id="rawClear">Tekshiruvni tozalash</button>
+    </fieldset>
+
+    <fieldset>
+      <legend>Beam profili (kanallar jadvali, ranglar, gobolar)</legend>
+      <textarea id="profile" spellcheck="false" rows="14"></textarea>
+      <p class="hint">Kanal raqamlarini va qiymatlarni beam yo'riqnomasidagi DMX jadvali bo'yicha to'g'rilang.</p>
+    </fieldset>
+
+    <p class="error" id="cfgError"></p>
+    <div class="row end">
+      <button type="button" class="btn primary" id="saveCfg">Saqlash</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
