@@ -5,7 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { WebSocketServer } = require('ws');
-const { Engine, DEFAULT_CONFIG } = require('./engine');
+const { Engine, DEFAULT_CONFIG, DEFAULT_LJ } = require('./engine');
+const { LJBridge } = require('./lj');
 const { createOutput, listSerialPorts } = require('./dmx');
 
 const PORT = +process.env.PORT || 8080;
@@ -27,9 +28,12 @@ function writeJson(file, data) {
 }
 
 function mergeConfig(c) {
-  const d = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+  const d = JSON.parse(JSON.stringify({ ...DEFAULT_CONFIG, lj: DEFAULT_LJ }));
   if (!c || typeof c !== 'object') return d;
+  const lj = { ...d.lj, ...(c.lj || {}) };
+  if (!Array.isArray(lj.buttons)) lj.buttons = d.lj.buttons;
   return {
+    lj,
     output: { ...d.output, ...(c.output || {}) },
     fixtures: Array.isArray(c.fixtures) && c.fixtures.length ? c.fixtures.slice(0, 32) : d.fixtures,
     profile: { ...d.profile, ...(c.profile || {}), map: { ...d.profile.map, ...((c.profile || {}).map || {}) } },
@@ -43,6 +47,8 @@ scenes.length = SCENE_SLOTS;
 
 const engine = new Engine(config);
 let output = createOutput(config.output);
+const lj = new LJBridge();
+lj.configure(config.lj);
 
 // ---------- HTTP (telefon uchun sahifa) ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -66,7 +72,7 @@ function sceneList() {
   return Array.from({ length: SCENE_SLOTS }, (_, i) => scenes[i] ? { name: scenes[i].name, hex: scenes[i].hex } : null);
 }
 function fullState() {
-  return { t: 'state', state: engine.publicState(), config, scenes: sceneList(), output: { status: output.status, ok: output.ok } };
+  return { t: 'state', state: engine.publicState(), config, scenes: sceneList(), output: { status: output.status, ok: output.ok }, lj: lj.state() };
 }
 function broadcast(msg) {
   const s = JSON.stringify(msg);
@@ -110,11 +116,40 @@ wss.on('connection', ws => {
         writeJson(SCENES_FILE, scenes);
         break;
       }
+      case 'lj': {
+        const reply = o => ws.send(JSON.stringify({ t: 'ljReply', req: m.req, ...o }));
+        try {
+          if (m.action === 'trigger') {
+            const b = config.lj.buttons.find(x => x.id === m.id);
+            if (!b) throw new Error('Tugma topilmadi');
+            await lj.trigger(b);
+            reply({ ok: true });
+          } else if (m.action === 'test') {
+            await lj.perform(m.btnAction);
+            reply({ ok: true });
+          } else if (m.action === 'pos') {
+            if (m.delay) await new Promise(r => setTimeout(r, Math.min(10, +m.delay) * 1000));
+            reply({ ok: true, pos: await lj.win.pos() });
+          } else if (m.action === 'midiPorts') {
+            reply({ ok: true, ports: lj.midi.ports() });
+          } else if (m.action === 'save') {
+            config.lj = { ...config.lj, ...m.lj };
+            if (!Array.isArray(config.lj.buttons)) config.lj.buttons = DEFAULT_LJ.buttons;
+            config.lj.buttons = config.lj.buttons.slice(0, 120);
+            writeJson(CONFIG_FILE, config);
+            lj.configure(config.lj);
+            reply({ ok: true });
+          } else if (m.action === 'clearState') {
+            lj.on.clear(); lj.lastCue = null; reply({ ok: true });
+          }
+        } catch (e) { reply({ ok: false, error: e.message }); }
+        break;
+      }
       case 'ports':
         ws.send(JSON.stringify({ t: 'ports', ports: await listSerialPorts().catch(() => []) }));
         return;
       case 'config': {
-        config = mergeConfig(m.config);
+        config = mergeConfig({ ...m.config, lj: config.lj });
         writeJson(CONFIG_FILE, config);
         engine.setConfig(config);
         output.close();
@@ -133,7 +168,8 @@ let lastStatus = '';
 setInterval(() => {
   const buf = engine.render();
   try { output.send(buf); } catch (e) { output.ok = false; output.status = 'Yuborish xatosi: ' + e.message; }
-  if (output.status !== lastStatus) { lastStatus = output.status; pushState(); }
+  const st = output.status + '|' + lj.win.status + '|' + lj.midi.status;
+  if (st !== lastStatus) { lastStatus = st; pushState(); }
 }, 25);
 
 setInterval(() => {

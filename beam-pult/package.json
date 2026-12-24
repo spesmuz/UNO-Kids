@@ -12,7 +12,10 @@
     "ws": "^8.18.0"
   },
   "optionalDependencies": {
+    "@julusian/midi": "^3.9.0",
     "serialport": "^12.0.0"
   },
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  }
 }

@@ -38,6 +38,7 @@ function connect() {
     if (m.t === 'state') onState(m);
     else if (m.t === 'frame') { frame = m.f; if (st) $('#bpm').textContent = m.bpm; }
     else if (m.t === 'ports') fillPorts(m.ports);
+    else if (m.t === 'ljReply') window.ljOnReply && window.ljOnReply(m);
   };
 }
 function send(m) {
@@ -54,9 +55,12 @@ function store(key, val) {
 }
 function startDemo() {
   if (demo) return;
-  const { Engine, DEFAULT_CONFIG } = window.BeamEngine;
+  const { Engine, DEFAULT_CONFIG, DEFAULT_LJ } = window.BeamEngine;
   let cfg = store('beam-demo-config') || JSON.parse(JSON.stringify(DEFAULT_CONFIG));
   cfg.output = { ...cfg.output, type: 'sim' };
+  if (!cfg.lj || !Array.isArray(cfg.lj.buttons)) cfg.lj = JSON.parse(JSON.stringify(DEFAULT_LJ));
+  const ljOn = new Set();
+  let ljLast = null;
   const eng = new Engine(cfg);
   const saved = store('beam-demo-scenes');
   const sc = Array.isArray(saved) ? saved.slice(0, 24) : [];
@@ -68,6 +72,7 @@ function startDemo() {
     t: 'state', state: eng.publicState(), config: cfg,
     scenes: Array.from({ length: 24 }, (_, i) => sc[i] ? { name: sc[i].name, hex: sc[i].hex } : null),
     output: { status: 'Demo rejimi — kompyutersiz sinov', ok: true },
+    lj: { on: [...ljOn], lastCue: ljLast, windows: false, helper: { ok: false, status: 'Demo rejimi: kompyuter ulanmagan' }, midi: { ok: false, status: 'MIDI: —' } },
   });
   setInterval(() => { eng.last = eng.compute(); frame = eng.frame(); $('#bpm').textContent = eng.bpm; }, 50);
   let timer = 0;
@@ -97,8 +102,31 @@ function startDemo() {
           store('beam-demo-scenes', sc);
           break;
         }
+        case 'lj': {
+          const reply = o => setTimeout(() => window.ljOnReply({ t: 'ljReply', req: m.req, ...o }), 0);
+          if (m.action === 'trigger') {
+            const b = cfg.lj.buttons.find(x => x.id === m.id);
+            if (!b) { reply({ ok: false, error: 'Tugma topilmadi' }); break; }
+            if (b.role === 'releaseAll') ljOn.clear();
+            else if (b.group === 'static') { if (ljOn.has(b.id)) ljOn.delete(b.id); else ljOn.add(b.id); }
+            else ljLast = b.id;
+            reply({ ok: true });
+          } else if (m.action === 'save') {
+            cfg.lj = { ...cfg.lj, ...m.lj };
+            store('beam-demo-config', cfg);
+            reply({ ok: true });
+          } else if (m.action === 'clearState') {
+            ljOn.clear(); ljLast = null; reply({ ok: true });
+          } else if (m.action === 'midiPorts') {
+            reply({ ok: true, ports: [] });
+          } else {
+            reply({ ok: false, error: "Demo rejimida ishlamaydi: kompyuterda Beam Pult'ni ishga tushiring" });
+            return;
+          }
+          break;
+        }
         case 'config':
-          cfg = { ...m.config, output: { ...m.config.output, type: 'sim' } };
+          cfg = { ...m.config, lj: cfg.lj, output: { ...m.config.output, type: 'sim' } };
           store('beam-demo-config', cfg);
           eng.setConfig(cfg);
           break;
@@ -143,6 +171,8 @@ function onState(m) {
   }
   if (firstTime || fixturesChanged) { buildColors(); buildGobos(); }
   setStatus(m.output.status, m.output.ok ? 'ok' : 'warn');
+  window.lastStateMsg = m;
+  if (window.ljOnState) window.ljOnState(m);
   $('#outStatus').textContent = m.output.status;
   refresh();
 }

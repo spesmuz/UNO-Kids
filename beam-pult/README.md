@@ -10,6 +10,29 @@ Telefon / planshet  ──Wi-Fi──▶  Kompyuter (Beam Pult)  ──USB-DMX�
 - Bir vaqtda bir nechta telefon yoki planshet ulanishi mumkin, hammasida holat bir xil ko'rinadi.
 - Effektlar kompyuterda ishlaydi, shuning uchun telefon uzilib qolsa ham chiroqlar to'xtamaydi.
 
+## LightJockey rejimi (hozirgi LightJockey + USB DMX bilan)
+
+Agar beamlar hozir **Martin LightJockey** va uning USB DMX qurilmasi orqali boshqarilayotgan bo'lsa, hech narsani o'zgartirmasdan telefondan boshqarish mumkin:
+
+```
+Telefon ──Wi-Fi──▶ Beam Pult (kompyuterda) ──▶ LightJockey ──USB DMX──▶ beamlar
+```
+
+Telefonda **LightJockey** bo'limida Statics (GLOBUS, GUL, LUCH…) va Cue tugmalari turadi. Har bir tugmani bir marta "o'rgatasiz":
+
+1. Kompyuterda LightJockey'ni oching. **Statics Control** va **Cue** oynalari ko'rinib tursin.
+2. Telefonda **Tahrirlash** ni yoqing va kerakli tugmani (masalan GLOBUS) bosing.
+3. Usul: **Ekranda bosish**. **Joyni o'rgatish (3 soniya)** ni bosing.
+4. 3 soniya ichida kompyuterda sichqonchani LightJockey'dagi GLOBUS tugmasi ustiga olib boring.
+5. **Sinab ko'rish** ni bosing. LightJockey'da GLOBUS yoqilsa, **Saqlash**.
+6. Qolgan tugmalar uchun ham shunday qiling, so'ng **Tahrirlash** ni o'chiring.
+
+Muhim:
+- LightJockey oynalarini **joyidan siljitmang va yopib qo'ymang**, chunki tugma joylari ekrandagi o'rniga qarab eslab qolinadi. Oyna siljisa, tugmalarni qayta o'rgatasiz.
+- Kompyuter ekrani qulflanib qolmasin (uyqu rejimini o'chiring).
+- Telefonda yashil belgi "biz yoqqanmiz" degani. LightJockey'da qo'lda o'zgartirsangiz, belgi farq qilishi mumkin; **Belgilarni tozalash** bilan tozalaysiz.
+- LightJockey'da klaviatura tugmasi yoki MIDI sozlangan bo'lsa, o'sha usullarni ham tanlash mumkin (MIDI uchun bepul **loopMIDI** dasturi kerak).
+
 ## Imkoniyatlar
 
 - **Harakat:** barmoq bilan pan/tilt pad, aniq rejim, markazga qaytarish, harakat tezligi.

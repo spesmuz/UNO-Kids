@@ -21,6 +21,42 @@
   </div>
 </header>
 
+<nav class="tabs" id="tabs">
+  <button class="tab" data-view="lj">LightJockey</button>
+  <button class="tab" data-view="dmx">To'g'ridan-to'g'ri DMX</button>
+</nav>
+
+<div id="ljView" class="lj-view">
+  <div class="lj-bar">
+    <div class="lj-status" id="ljStatus"></div>
+    <button class="btn toggle" id="ljEditMode">Tahrirlash</button>
+  </div>
+  <section class="card">
+    <h2>Statics</h2>
+    <div class="lj-grid" id="ljStatics"></div>
+  </section>
+  <section class="card">
+    <h2>Cue</h2>
+    <div class="lj-grid" id="ljCues"></div>
+  </section>
+  <section class="card lj-setup">
+    <h2>Ulanish sozlamasi</h2>
+    <p class="hint lj-guide">Har bir tugmani bir marta o'rgating: <b>Tahrirlash</b> ni yoqing, tugmani bosing, usulni tanlang. Eng oson usul — <b>Ekranda bosish</b>: kompyuterda sichqonchani LightJockey'dagi kerakli tugma ustiga qo'yasiz, telefonda "Joyni o'rgatish" ni bosasiz.</p>
+    <div class="row">
+      <button class="btn" id="ljAdd">+ Tugma qo'shish</button>
+      <button class="btn" id="ljResetState">Belgilarni tozalash</button>
+    </div>
+    <div class="lj-form">
+      <label>LightJockey oynasi nomi <input id="ljTitle" placeholder="LightJockey"></label>
+      <label>MIDI port (ixtiyoriy)
+        <span class="row"><select id="ljMidiPort"></select><button type="button" class="btn small" id="ljMidiRefresh">Yangilash</button></span>
+      </label>
+      <button class="btn primary" id="ljSaveConn">Saqlash</button>
+    </div>
+  </section>
+</div>
+
+<div id="dmxView">
 <nav class="fixtures" id="fixtures"></nav>
 
 <main class="board">
@@ -99,6 +135,51 @@
     <canvas id="sim"></canvas>
   </section>
 </main>
+</div>
+
+<dialog id="ljEdit">
+  <form method="dialog" class="settings">
+    <header><h2>Tugmani sozlash</h2><button class="btn icon" value="cancel" aria-label="Yopish">✕</button></header>
+    <div class="row">
+      <label class="grow">Nomi <input id="ljeName" maxlength="24"></label>
+      <label>Bo'lim
+        <select id="ljeGroup"><option value="static">Statics</option><option value="cue">Cue</option></select>
+      </label>
+    </div>
+    <label>Usul
+      <select id="ljeType">
+        <option value="click">Ekranda bosish (sichqoncha)</option>
+        <option value="key">Klaviatura tugmasi</option>
+        <option value="midi">MIDI</option>
+      </select>
+    </label>
+    <fieldset class="lje lje-click">
+      <legend>Ekranda bosish</legend>
+      <p class="hint">Kompyuterda sichqonchani LightJockey'dagi shu tugma ustiga olib boring. Keyin pastdagi tugmani bosing: 3 soniyadan keyin sichqoncha joyi yozib olinadi.</p>
+      <button type="button" class="btn primary" id="ljeLearn">Joyni o'rgatish (3 soniya)</button>
+      <div class="row"><label>X <input id="ljeX" type="number"></label><label>Y <input id="ljeY" type="number"></label></div>
+    </fieldset>
+    <fieldset class="lje lje-key">
+      <legend>Klaviatura</legend>
+      <label>Tugma(lar) <input id="ljeKeys" placeholder="masalan: 1  yoki  {F5}  yoki  ^a"></label>
+      <p class="hint">{F1}…{F12}, {ENTER}, {SPACE}; ^ = Ctrl, + = Shift, % = Alt.</p>
+    </fieldset>
+    <fieldset class="lje lje-midi">
+      <legend>MIDI</legend>
+      <div class="row">
+        <label>Turi <select id="ljeMidiKind"><option value="note">Note</option><option value="cc">CC</option><option value="pc">Program</option></select></label>
+        <label>Kanal <input id="ljeMidiCh" type="number" min="1" max="16" value="1"></label>
+        <label>Raqam <input id="ljeMidiNum" type="number" min="0" max="127" value="60"></label>
+      </div>
+    </fieldset>
+    <p class="error" id="ljeMsg"></p>
+    <div class="row">
+      <button type="button" class="btn" id="ljeTest">Sinab ko'rish</button>
+      <button type="button" class="btn danger" id="ljeDelete">O'chirish</button>
+      <button type="button" class="btn primary" id="ljeSave">Saqlash</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="settings">
   <form method="dialog" class="settings">
@@ -185,5 +266,6 @@
 <script src="engine.js"></script>
 <script>window.BeamEngine = module.exports;</script>
 <script src="app.js"></script>
+<script src="lj-ui.js"></script>
 </body>
 </html>

@@ -33,6 +33,20 @@ const DEFAULT_CONFIG = {
   },
 };
 
+// LightJockey rejimi: rasmdagi Statics va Cue nomlari. Har bir tugmaning "action"i telefondan sozlanadi.
+const LJ_STATICS = ['GLOBUS', 'GLOBUS SARIQ', 'GLOBUS MALOCH', 'GLOBUS RGB', 'LUCH', 'GUL', 'GUL/RGB', 'GUL SARIQ',
+  'GUL KICHKINA', 'RGB', 'STROB', 'YANGI LUCH', 'ZALIV RGB', 'OQ', 'QIZIL', 'YASHIL', "KO'K", 'RGB 1', 'RGB 2'];
+const LJ_CUES = ['Cue 1', 'YASHIL', 'Cue 3', 'OQ', 'RGB SEKIN', 'Cue 6', 'Cue 7'];
+const DEFAULT_LJ = {
+  windowTitle: 'LightJockey',
+  midiPort: '',
+  buttons: [
+    ...LJ_STATICS.map((name, i) => ({ id: 's' + (i + 1), group: 'static', name, action: null })),
+    { id: 'release', group: 'static', role: 'releaseAll', name: 'Release All', action: null },
+    ...LJ_CUES.map((name, i) => ({ id: 'c' + (i + 1), group: 'cue', name, action: null })),
+  ],
+};
+
 const BASE_STATE = {
   pan: 0.5, tilt: 0.5, dimmer: 0, strobe: 0, color: 0, gobo: 0,
   prism: 0, prismRot: 0, frost: 0, focus: 0.5, ptSpeed: 0,
@@ -257,4 +271,4 @@ class Engine {
   }
 }
 
-module.exports = { Engine, DEFAULT_CONFIG, BASE_STATE, MOVE_FX, LIGHT_FX };
+module.exports = { Engine, DEFAULT_CONFIG, DEFAULT_LJ, BASE_STATE, MOVE_FX, LIGHT_FX };
