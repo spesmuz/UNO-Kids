@@ -181,12 +181,28 @@ function lanAddresses() {
     .filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address);
 }
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log('\n  BEAM PULT ishga tushdi\n');
-  console.log(`  Shu kompyuterda:   http://localhost:${PORT}`);
-  for (const ip of lanAddresses()) console.log(`  Telefondan oching: http://${ip}:${PORT}`);
-  console.log(`\n  DMX chiqish: ${output.status}`);
-  console.log('  Telefon va kompyuter bitta Wi-Fi tarmog\'ida bo\'lishi kerak.\n');
+// Port band bo'lsa, keyingi bo'sh portni sinaymiz (8080, 8081, … 8099).
+let port = PORT;
+wss.on('error', () => {});  // xatolar quyidagi server 'error' da ko'riladi
+server.on('error', e => {
+  if (e.code === 'EADDRINUSE' && port < PORT + 19) {
+    console.log(`  ${port}-port band, ${port + 1}-portni sinab ko'ryapman…`);
+    port += 1;
+    setTimeout(() => server.listen(port, '0.0.0.0'), 200);
+  } else {
+    console.error('\n  Server ishga tushmadi: ' + e.message);
+    console.error("  Ehtimol Beam Pult allaqachon ochiq. Boshqa qora oynani yopib, qayta urinib ko'ring.\n");
+    process.exit(1);
+  }
 });
+server.on('listening', () => {
+  console.log('\n  BEAM PULT ishga tushdi\n');
+  console.log(`  Shu kompyuterda:   http://localhost:${port}`);
+  for (const ip of lanAddresses()) console.log(`  Telefondan oching: http://${ip}:${port}`);
+  console.log(`\n  DMX chiqish: ${output.status}`);
+  console.log("  LightJockey: " + lj.win.status);
+  console.log("  Telefon va kompyuter bitta Wi-Fi tarmog'ida bo'lishi kerak. Bu oynani yopmang.\n");
+});
+server.listen(port, '0.0.0.0');
 
 module.exports = { server, engine };
